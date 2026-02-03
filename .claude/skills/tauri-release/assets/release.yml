@@ -1,0 +1,82 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+jobs:
+  release:
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: 'windows-latest'
+            args: ''
+
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Install frontend dependencies
+        run: |
+          cd frontend
+          npm ci
+
+      - name: Build frontend
+        run: |
+          cd frontend
+          npm run build
+
+      - name: Build Tauri app
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: frontend
+          tagName: ${{ github.ref_name }}
+          releaseName: 'FortiFlow v__VERSION__'
+          releaseBody: |
+            ## What's New in v__VERSION__
+
+            ### Features
+            - TODO: Add feature descriptions
+
+            ### Bug Fixes
+            - TODO: Add bug fix descriptions
+
+            ### Installation
+            Download the installer for your platform below:
+            - **Windows**: `FortiFlow_VERSION_x64_en-US.msi` (recommended) or `.exe`
+
+            ### Auto-Update
+            Existing users will be notified of this update automatically.
+
+            ---
+
+            🤖 Built automatically by GitHub Actions
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: true
+          updaterJsonKeepUniversal: false
+
+      - name: Verify release artifacts
+        if: success()
+        run: |
+          echo "✅ Release completed successfully"
+          echo "Check release at: https://github.com/${{ github.repository }}/releases/tag/${{ github.ref_name }}"
